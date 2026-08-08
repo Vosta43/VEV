@@ -1,0 +1,23 @@
+# Visual Studio
+.vs/
+*.vcxproj.user
+
+# Build output
+x64/
+**/x64/
+Debug/
+Release/
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.ipch
+
+# MSBuild logs
+*.tlog
+*.recipe
+*.log
+
+# C++ modules
+*.ifc
+*.ifc.*

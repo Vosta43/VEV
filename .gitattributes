@@ -1,0 +1,4 @@
+* text=auto
+
+# Third-party files — preserve original line endings
+thirdparty/** -text

@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="VEV.vcxproj" Id="f71d29dd-6592-41e5-a7ec-a3cf148ed398" />
+</Solution>
