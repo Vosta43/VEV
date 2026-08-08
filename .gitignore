@@ -18,6 +18,9 @@ Release/
 *.recipe
 *.log
 
+# Local scripts
+open_claude.py
+
 # C++ modules
 *.ifc
 *.ifc.*
