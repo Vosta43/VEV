@@ -1,5 +1,5 @@
 // VEV (Vosta's Easy Vulkan) — header-only wrapper to simplify Vulkan boilerplate.
-// Version 1.0
+// Version 1.1
 // You can drop this header file directly into your Vulkan project,
 // or modify it however you like.
 // Note: this project requires VMA to work.
@@ -97,6 +97,7 @@ struct SwapchainConfig {
     QueueFamilies    queueFamilies;
     uint32_t         desiredWidth  = 800;
     uint32_t         desiredHeight = 600;
+    VkPresentModeKHR presentMode   = VK_PRESENT_MODE_FIFO_KHR;
 };
 
 struct Swapchain {
@@ -117,6 +118,24 @@ struct DepthImage {
     VkImage        image      = VK_NULL_HANDLE;
     VkImageView    imageView  = VK_NULL_HANDLE;
     VmaAllocation  allocation = VK_NULL_HANDLE;
+};
+
+struct TextureImage {
+    VkImage        image      = VK_NULL_HANDLE;
+    VkImageView    imageView  = VK_NULL_HANDLE;
+    VmaAllocation  allocation = VK_NULL_HANDLE;
+    VkFormat       format     = VK_FORMAT_UNDEFINED;
+    VkExtent2D     extent     = {};
+};
+
+struct SamplerConfig {
+    VkDevice    device                = VK_NULL_HANDLE;
+    VkFilter    magFilter             = VK_FILTER_LINEAR;
+    VkFilter    minFilter            = VK_FILTER_LINEAR;
+    VkSamplerAddressMode addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    VkSamplerAddressMode addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    uint32_t mipLevels                = 1;
+    bool     anisotropy               = false;
 };
 
 struct RenderPassConfig {
@@ -150,6 +169,7 @@ struct PipelineConfig {
     std::vector<VkVertexInputBindingDescription>   bindingDescs;
     std::vector<VkVertexInputAttributeDescription> attributeDescs;
     std::vector<VkDescriptorSetLayout>             setLayouts;
+    VkPushConstantRange                           pushConstantRange = {};
 };
 
 struct Pipeline {
@@ -168,6 +188,19 @@ struct CommandBufferConfig {
     uint32_t      count       = 1;
 };
 
+struct DrawBatch {
+    VkPipeline                   pipeline = VK_NULL_HANDLE;
+    VkPipelineLayout             pipelineLayout = VK_NULL_HANDLE;
+    std::vector<VkDescriptorSet> descriptorSets;
+    std::vector<VkBuffer>        vertexBuffers;
+    std::vector<VkDeviceSize>    vertexOffsets;
+    VkBuffer                     indexBuffer = VK_NULL_HANDLE;
+    uint32_t                     vertexCount = 0;
+    uint32_t                     indexCount = 0;
+    const void*                  pushData = nullptr;
+    uint32_t                     pushSize = 0;
+};
+
 struct DrawRecordConfig {
     VkCommandBuffer              commandBuffer;
     VkRenderPass                 renderPass;
@@ -183,6 +216,9 @@ struct DrawRecordConfig {
     VkBuffer                     indexBuffer = VK_NULL_HANDLE;
     uint32_t                     vertexCount = 3;
     uint32_t                     indexCount  = 0;
+    std::vector<DrawBatch>       batches;
+    const void*                  pushData = nullptr;
+    uint32_t                     pushSize = 0;
 
 };
 
@@ -198,24 +234,27 @@ struct SyncConfig {
 };
 
 struct PresentConfig {
-    VkDevice device;
-    VkSwapchainKHR  swapchain;
-    VkQueue         presentQueue;
-    VkQueue         graphicsQueue;
-    VkCommandBuffer commandBuffer;
-    VkPipeline      pipeline;
+    VkDevice                     device;
+    VkSwapchainKHR               swapchain;
+    VkQueue                      presentQueue;
+    VkQueue                      graphicsQueue;
+    VkCommandBuffer              commandBuffer;
+    VkPipeline                   pipeline;
     VkPipelineLayout             pipelineLayout = VK_NULL_HANDLE;
     std::vector<VkDescriptorSet> descriptorSets;
-    std::vector<VkFramebuffer> framebuffers;
-    VkRenderPass    renderPass;
-    VkExtent2D      extent;
-    VkClearColorValue clearColor = { 0.0f, 0.0f, 0.0f, 1.0f };
-    float               clearDepth     = 1.0f;
-    std::vector<VkBuffer>     vertexBuffers;
-    std::vector<VkDeviceSize> vertexOffsets;
-    VkBuffer                  indexBuffer = VK_NULL_HANDLE;
-    uint32_t                  vertexCount = 3;
-    uint32_t                  indexCount  = 0;
+    std::vector<VkFramebuffer>   framebuffers;
+    VkRenderPass                 renderPass;
+    VkExtent2D                   extent;
+    VkClearColorValue            clearColor = { 0.0f, 0.0f, 0.0f, 1.0f };
+    float                        clearDepth     = 1.0f;
+    std::vector<VkBuffer>        vertexBuffers;
+    std::vector<VkDeviceSize>    vertexOffsets;
+    VkBuffer                     indexBuffer = VK_NULL_HANDLE;
+    uint32_t                     vertexCount = 3;
+    uint32_t                     indexCount  = 0;
+    std::vector<DrawBatch>       batches;
+    const void*                  pushData = nullptr;
+    uint32_t                     pushSize = 0;
 };
 
 struct VulkanContextConfig {
@@ -228,23 +267,36 @@ struct VulkanContextConfig {
     VkClearColorValue clearColor = { { 0.0f, 0.0f, 0.0f, 1.0f } };
 };
 
-struct VulkanContext {
-    VkInstance                 instance;
-    VkSurfaceKHR               surface;
-    VkPhysicalDevice           physicalDevice;
-    LogicalDevice              device;
-    VmaAllocator               allocator;
+struct VulkanCore {
+    VkInstance       instance;
+    VkSurfaceKHR     surface;
+    VkPhysicalDevice physicalDevice;
+    LogicalDevice    device;
+    VmaAllocator     allocator;
+};
+
+struct VulkanWindow {
     Swapchain                  swapchain;
     std::vector<VkImageView>   swapchainImageViews;
     DepthImage                 depthImage;
     VkRenderPass               renderPass;
     std::vector<VkFramebuffer> framebuffers;
-    VkCommandPool              commandPool;
+    VkExtent2D                 extent;
+    bool                       hasDepth = true;
+};
+
+struct VulkanFrame {
+    VkCommandPool                commandPool;
     std::vector<VkCommandBuffer> commandBuffers;
     std::vector<SyncObjects>     syncs;
     uint32_t                     maxFramesInFlight = 2;
     uint32_t                     currentFrame      = 0;
-    VkExtent2D                   extent;
+};
+
+struct VulkanContext {
+    VulkanCore   core;
+    VulkanWindow window;
+    VulkanFrame  frame;
 };
 
 struct AllocatorConfig {
@@ -270,6 +322,7 @@ struct DescriptorPoolConfig {
     uint32_t                          maxSets = 1;
     std::vector<VkDescriptorPoolSize> poolSizes;
 };
+
 
 // ============================================================================
 // Functions
@@ -412,13 +465,13 @@ inline Swapchain createSwapchain(const SwapchainConfig& config) {
 
     VkSurfaceFormatKHR surfaceFormat = support.formats[0];
     for (auto& format : support.formats) {
-        if (format.format == VK_FORMAT_B8G8R8A8_UNORM && format.colorSpace == VK_COLORSPACE_SRGB_NONLINEAR_KHR) {
+        if (format.format == VK_FORMAT_B8G8R8A8_SRGB && format.colorSpace == VK_COLORSPACE_SRGB_NONLINEAR_KHR) {
             surfaceFormat = format;
             break;
         }
     }
 
-    VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    VkPresentModeKHR presentMode = config.presentMode;
 
     VkExtent2D extent = support.capabilities.currentExtent;
     if (extent.width == UINT32_MAX) {
@@ -743,7 +796,8 @@ inline Pipeline createGraphicsPipeline(const PipelineConfig& config) {
     layoutInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     layoutInfo.setLayoutCount         = static_cast<uint32_t>(config.setLayouts.size());
     layoutInfo.pSetLayouts            = config.setLayouts.data();
-    layoutInfo.pushConstantRangeCount = 0;
+    layoutInfo.pushConstantRangeCount = config.pushConstantRange.size > 0 ? 1u : 0u;
+    layoutInfo.pPushConstantRanges    = config.pushConstantRange.size > 0 ? &config.pushConstantRange : nullptr;
 
     Pipeline result;
     VEV_CHECK(vkCreatePipelineLayout(config.device, &layoutInfo, nullptr, &result.layout));
@@ -774,20 +828,22 @@ inline Pipeline createGraphicsPipeline(
     bool depthTest = true,
     std::vector<VkVertexInputBindingDescription>   bindingDescs   = {},
     std::vector<VkVertexInputAttributeDescription> attributeDescs = {},
-    std::vector<VkDescriptorSetLayout>             setLayouts     = {})
+    std::vector<VkDescriptorSetLayout>             setLayouts     = {},
+    VkPushConstantRange                           pushConstant   = {})
 {
     auto vert = createShaderModule({ device, vertPath });
     auto frag = createShaderModule({ device, fragPath });
     auto pipeline = createGraphicsPipeline({
-        .device         = device,
-        .renderPass     = renderPass,
-        .vertShader     = vert,
-        .fragShader     = frag,
-        .extent         = extent,
-        .depthTest      = depthTest,
-        .bindingDescs   = std::move(bindingDescs),
-        .attributeDescs = std::move(attributeDescs),
-        .setLayouts     = std::move(setLayouts),
+        .device            = device,
+        .renderPass        = renderPass,
+        .vertShader        = vert,
+        .fragShader        = frag,
+        .extent            = extent,
+        .depthTest         = depthTest,
+        .bindingDescs      = std::move(bindingDescs),
+        .attributeDescs    = std::move(attributeDescs),
+        .setLayouts        = std::move(setLayouts),
+        .pushConstantRange = pushConstant,
     });
     vkDestroyShaderModule(device, vert, nullptr);
     vkDestroyShaderModule(device, frag, nullptr);
@@ -823,7 +879,7 @@ inline SyncObjects createSyncObjects(const SyncConfig& config) {
 
     VkFenceCreateInfo fenceInfo = {};
     fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+    fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT; // start signaled so first frame doesn't deadlock on vkWaitForFences
 
     SyncObjects result;
     VEV_CHECK(vkCreateSemaphore(config.device, &semaphoreInfo, nullptr, &result.imageAvailable));
@@ -836,7 +892,7 @@ inline void recordDrawCommands(const DrawRecordConfig& config) {
     VkCommandBufferBeginInfo beginInfo = {};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-    VkClearValue clearValues[2] = {};
+    VkClearValue clearValues[2] = {}; // assumes 2 attachments (color + depth); harmless but technically UB when depth is disabled
     clearValues[0].color        = config.clearColor;
     clearValues[1].depthStencil = { config.clearDepth, 0 };
 
@@ -862,27 +918,53 @@ inline void recordDrawCommands(const DrawRecordConfig& config) {
 
     vkBeginCommandBuffer(config.commandBuffer, &beginInfo);
     vkCmdBeginRenderPass(config.commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-    vkCmdBindPipeline(config.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, config.pipeline);
-
-    if (!config.descriptorSets.empty()) {
-        vkCmdBindDescriptorSets(config.commandBuffer,VK_PIPELINE_BIND_POINT_GRAPHICS,config.pipelineLayout,0, static_cast<uint32_t>(config.descriptorSets.size()), config.descriptorSets.data(),0,nullptr);
-    }
-
-    if (!config.vertexBuffers.empty()) {
-        vkCmdBindVertexBuffers(config.commandBuffer, 0,
-                               static_cast<uint32_t>(config.vertexBuffers.size()),
-                               config.vertexBuffers.data(),
-                               config.vertexOffsets.data());
-    }
-
     vkCmdSetViewport(config.commandBuffer, 0, 1, &viewport);
     vkCmdSetScissor(config.commandBuffer, 0, 1, &scissor);
 
-    if (config.indexBuffer != VK_NULL_HANDLE) {
-        vkCmdBindIndexBuffer(config.commandBuffer, config.indexBuffer, 0, VK_INDEX_TYPE_UINT32);
-        vkCmdDrawIndexed(config.commandBuffer, config.indexCount, 1, 0, 0, 0);
+    const DrawBatch* batchPtr;
+    uint32_t         batchCount;
+    DrawBatch        single; // synthesized from legacy fields when batches is empty
+    if (!config.batches.empty()) {
+        batchPtr   = config.batches.data();
+        batchCount = static_cast<uint32_t>(config.batches.size());
     } else {
-        vkCmdDraw(config.commandBuffer, config.vertexCount, 1, 0, 0);
+        single.pipeline       = config.pipeline;
+        single.pipelineLayout = config.pipelineLayout;
+        single.descriptorSets = config.descriptorSets;
+        single.vertexBuffers  = config.vertexBuffers;
+        single.vertexOffsets  = config.vertexOffsets;
+        single.indexBuffer    = config.indexBuffer;
+        single.vertexCount    = config.vertexCount;
+        single.indexCount     = config.indexCount;
+        single.pushData       = config.pushData;
+        single.pushSize       = config.pushSize;
+        batchPtr   = &single;
+        batchCount = 1;
+    }
+    for (uint32_t i = 0; i < batchCount; i++) {
+        auto& b = batchPtr[i];
+        vkCmdBindPipeline(config.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, b.pipeline);
+
+        if (b.pushSize > 0)
+            vkCmdPushConstants(config.commandBuffer, b.pipelineLayout,
+                VK_SHADER_STAGE_VERTEX_BIT, 0, b.pushSize, b.pushData);
+
+        if (!b.descriptorSets.empty())
+            vkCmdBindDescriptorSets(config.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                b.pipelineLayout, 0,
+                static_cast<uint32_t>(b.descriptorSets.size()), b.descriptorSets.data(), 0, nullptr);
+
+        if (!b.vertexBuffers.empty())
+            vkCmdBindVertexBuffers(config.commandBuffer, 0,
+                static_cast<uint32_t>(b.vertexBuffers.size()),
+                b.vertexBuffers.data(), b.vertexOffsets.data());
+
+        if (b.indexBuffer != VK_NULL_HANDLE) {
+            vkCmdBindIndexBuffer(config.commandBuffer, b.indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+            vkCmdDrawIndexed(config.commandBuffer, b.indexCount, 1, 0, 0, 0);
+        } else {
+            vkCmdDraw(config.commandBuffer, b.vertexCount, 1, 0, 0);
+        }
     }
 
     vkCmdEndRenderPass(config.commandBuffer);
@@ -913,7 +995,10 @@ inline void drawFrame(PresentConfig& config, const std::vector<SyncObjects>& syn
         .vertexOffsets  = config.vertexOffsets,
         .indexBuffer    = config.indexBuffer,
         .vertexCount    = config.vertexCount,
-        .indexCount     = config.indexCount
+        .indexCount     = config.indexCount,
+        .batches        = config.batches,
+        .pushData       = config.pushData,
+        .pushSize       = config.pushSize
     });
 
     VkSemaphore waitSemaphores[]   = { sync.imageAvailable };
@@ -953,8 +1038,8 @@ inline void drawFrame(PresentConfig& config, const SyncObjects& sync, uint32_t* 
 }
 
 inline void drawFrame(VulkanContext& ctx, PresentConfig& config, uint32_t* currentImageOut = nullptr) {
-    config.commandBuffer = ctx.commandBuffers[ctx.currentFrame % ctx.maxFramesInFlight];
-    drawFrame(config, ctx.syncs, ctx.currentFrame, ctx.maxFramesInFlight, currentImageOut);
+    config.commandBuffer = ctx.frame.commandBuffers[ctx.frame.currentFrame % ctx.frame.maxFramesInFlight];
+    drawFrame(config, ctx.frame.syncs, ctx.frame.currentFrame, ctx.frame.maxFramesInFlight, currentImageOut);
 }
 
 
@@ -983,7 +1068,7 @@ inline VmaAllocator createAllocator(const AllocatorConfig& config) {
     return allocator;
 }
 
-inline Buffer createBuffer(VmaAllocator allocator, VkDeviceSize size, VkBufferUsageFlags usage,VmaMemoryUsage memoryUsage = VMA_MEMORY_USAGE_AUTO) {
+inline Buffer createBuffer(VmaAllocator allocator, VkDeviceSize size, VkBufferUsageFlags usage, VmaMemoryUsage memoryUsage = VMA_MEMORY_USAGE_AUTO, VmaAllocationCreateFlags flags = 0) {
     VkBufferCreateInfo bufferInfo = {};
     bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
     bufferInfo.size = size;
@@ -991,10 +1076,11 @@ inline Buffer createBuffer(VmaAllocator allocator, VkDeviceSize size, VkBufferUs
 
     VmaAllocationCreateInfo allocInfo = {};
     allocInfo.usage = memoryUsage;
-    
+    allocInfo.flags = flags;
+
     Buffer result;
     VkResult res = vmaCreateBuffer(allocator,&bufferInfo,&allocInfo,&result.handle,&result.allocation,&result.allocInfo);
-    
+
     if (res != VK_SUCCESS)
         throw std::runtime_error("Failed to create buffer via VMA");
     return result;
@@ -1014,7 +1100,8 @@ inline void copyToMapped(Buffer& buffer, const void* data, size_t size) {
 }
 
 inline void stagingUpload(VmaAllocator allocator, VkDevice device, VkBuffer dstBuffer, const void* data, size_t size, VkCommandBuffer cmdBuffer, VkQueue queue) {
-    auto staging = createBuffer(allocator,size,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,VMA_MEMORY_USAGE_AUTO_PREFER_HOST);
+    // HOST_ACCESS_SEQUENTIAL_WRITE is required by VMA when MAPPED_BIT is used with AUTO memory.
+    auto staging = createBuffer(allocator, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_AUTO_PREFER_HOST, VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
     copyToMapped(staging,data,size);
 
     VkCommandBufferBeginInfo beginInfo = {};
@@ -1107,7 +1194,7 @@ inline Buffer createUniformBuffer(VmaAllocator allocator, VkDeviceSize size) {
     
     VmaAllocationCreateInfo allocInfo = {};
     allocInfo.usage = VMA_MEMORY_USAGE_AUTO;
-    allocInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
+    allocInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT; // TODO: add HOST_ACCESS_SEQUENTIAL_WRITE when using VMA_MEMORY_USAGE_AUTO
     
     Buffer result;
     VkResult res = vmaCreateBuffer(allocator, &bufferInfo, &allocInfo, &result.handle, &result.allocation, &result.allocInfo);
@@ -1117,58 +1204,232 @@ inline Buffer createUniformBuffer(VmaAllocator allocator, VkDeviceSize size) {
     return result;
 }
 
+// Explicitly declare VkImage layout changes
+inline void transitionImageLayout(VkCommandBuffer cmd,VkImage image, VkImageLayout oldLayout, VkImageLayout newLayout, VkAccessFlags srcAccess, VkAccessFlags dstAccess, VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage, uint32_t mipLevels = 1) {
+    VkImageMemoryBarrier barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.oldLayout = oldLayout;
+    barrier.newLayout = newLayout;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = mipLevels;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+    barrier.srcAccessMask = srcAccess;
+    barrier.dstAccessMask = dstAccess;
+
+    vkCmdPipelineBarrier(cmd,srcStage,dstStage,0,0,nullptr, 0, nullptr,1,&barrier);
+}
+
+// Copy staging buffer data to GPU
+inline void copyBufferToImage(VkCommandBuffer cmd, VkBuffer srcBuffer, VkImage dstImage, uint32_t width, uint32_t height) {
+    VkBufferImageCopy region = {};
+    region.bufferOffset      = 0;
+    region.bufferRowLength = 0;
+    region.bufferImageHeight = 0;
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = 0;
+    region.imageSubresource.baseArrayLayer = 0;
+    region.imageSubresource.layerCount = 1;
+    region.imageOffset = { 0, 0, 0 };
+    region.imageExtent = { width, height, 1 };
+
+    vkCmdCopyBufferToImage(cmd, srcBuffer, dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+}
+
+inline VkSampler createSampler(const SamplerConfig& config) {
+    VkSamplerCreateInfo samplerInfo = {};
+    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    samplerInfo.magFilter = config.magFilter; 
+    samplerInfo.minFilter = config.minFilter;
+    samplerInfo.addressModeU = config.addressModeU;
+    samplerInfo.addressModeV = config.addressModeV;
+    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.anisotropyEnable = config.anisotropy ? VK_TRUE : VK_FALSE;
+    samplerInfo.maxAnisotropy = config.anisotropy ? 16.0f : 1.0f;
+    samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+    samplerInfo.unnormalizedCoordinates = VK_FALSE;
+    samplerInfo.compareEnable = VK_FALSE;
+    samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    samplerInfo.minLod = 0.0f;
+    samplerInfo.maxLod = static_cast<float>(config.mipLevels);
+
+    VkSampler sampler = VK_NULL_HANDLE;
+    VEV_CHECK(vkCreateSampler(config.device, &samplerInfo,
+        nullptr, &sampler));
+    return sampler;
+}
+
+inline void updateDescriptorSetImage(VkDevice device, VkDescriptorSet set, uint32_t binding, VkSampler sampler, VkImageView imageView, VkImageLayout imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+    VkDescriptorImageInfo imageInfo = {};
+    imageInfo.sampler     = sampler;
+    imageInfo.imageView   = imageView;
+    imageInfo.imageLayout = imageLayout;
+
+    VkWriteDescriptorSet write = {};
+    write.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    write.dstSet          = set;
+    write.dstBinding      = binding;
+    write.dstArrayElement = 0;
+    write.descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.descriptorCount = 1;
+    write.pImageInfo      = &imageInfo;
+
+    vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
+}
+
+// Create texture image one time.
+// 2D Image.
+inline TextureImage createTextureImage(VmaAllocator allocator,VkDevice device,VkCommandBuffer cmd,VkQueue queue,const void* pixels,VkDeviceSize dataSize,uint32_t width,uint32_t height,VkFormat format = VK_FORMAT_R8G8B8A8_SRGB) {
+    auto staging = createBuffer(allocator, dataSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_AUTO, VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
+    copyToMapped(staging,pixels,dataSize);
+
+    VkImageCreateInfo imageInfo = {};
+    imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = format;
+    imageInfo.extent = { width, height, 1 };
+    imageInfo.mipLevels = 1; // TODO: Support Mipmap
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+    VmaAllocationCreateInfo allocInfo = {};
+    allocInfo.usage = VMA_MEMORY_USAGE_AUTO;
+
+    TextureImage result;
+    result.format = format;
+    result.extent = { width, height };
+    VkResult res = vmaCreateImage(allocator, &imageInfo, &allocInfo, &result.image, &result.allocation, nullptr);
+    if (res != VK_SUCCESS)
+        throw std::runtime_error("Failed to create texture image via VMA");
+
+    // Recording command: Layout transition and copy.
+    VkCommandBufferBeginInfo beginInfo = {};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    vkBeginCommandBuffer(cmd, &beginInfo);
+
+    // Transition from [UNDEFINED] to [TRANSFER_DST]
+    transitionImageLayout(
+        cmd, result.image,
+        VK_IMAGE_LAYOUT_UNDEFINED,         
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        0,     
+        VK_ACCESS_TRANSFER_WRITE_BIT,
+        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 
+        VK_PIPELINE_STAGE_TRANSFER_BIT);
+
+    copyBufferToImage(cmd, staging.handle, result.image, width, height);
+
+    // Transition from [TRANSFER_DST] to [SHADER_READ_ONLY]
+    transitionImageLayout(
+        cmd, result.image,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,    
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 
+        VK_ACCESS_TRANSFER_WRITE_BIT,            
+        VK_ACCESS_SHADER_READ_BIT,             
+        VK_PIPELINE_STAGE_TRANSFER_BIT,         
+        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT); 
+
+    vkEndCommandBuffer(cmd);
+
+    VkFenceCreateInfo fenceInfo = {};
+    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    VkFence fence;
+    vkCreateFence(device, &fenceInfo, nullptr, &fence); // Temp fence
+    
+    VkSubmitInfo submitInfo = {};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &cmd;
+
+    vkQueueSubmit(queue, 1, &submitInfo, fence);
+    vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX);
+    vkDestroyFence(device, fence, nullptr);
+    destroyBuffer(allocator, staging);
+
+    result.imageView = createImageView({
+          .device = device,
+          .image = result.image,
+          .format = format,
+          .aspectFlags = VK_IMAGE_ASPECT_COLOR_BIT,
+    });
+
+    return result;
+}
+
+inline void destroySampler(VkDevice device, VkSampler& sampler) {
+    vkDestroySampler(device, sampler, nullptr);
+    sampler = VK_NULL_HANDLE;
+}
+
+inline void destroyTextureImage(VmaAllocator allocator, VkDevice device, TextureImage& tex) {
+    vkDestroyImageView(device, tex.imageView, nullptr);
+    vmaDestroyImage(allocator, tex.image, tex.allocation);
+    tex.image      = VK_NULL_HANDLE;
+    tex.imageView  = VK_NULL_HANDLE;
+    tex.allocation = VK_NULL_HANDLE;
+}
 
 
 inline VulkanContext lazyInit(const VulkanContextConfig& config) {
     VulkanContext ctx;
-    ctx.instance       = config.instance;
-    ctx.surface        = config.surface;
-    ctx.physicalDevice = pickPhysicalDevice(config.instance);
+    ctx.core.instance       = config.instance;
+    ctx.core.surface        = config.surface;
+    ctx.core.physicalDevice = pickPhysicalDevice(config.instance);
 
-    auto qf   = findQueueFamilies(ctx.physicalDevice, config.surface);
-    ctx.device = createLogicalDevice({ ctx.physicalDevice, qf });
+    auto qf   = findQueueFamilies(ctx.core.physicalDevice, config.surface);
+    ctx.core.device = createLogicalDevice({ ctx.core.physicalDevice, qf });
 
-    ctx.allocator = createAllocator({ config.instance, ctx.physicalDevice, ctx.device.device });
+    ctx.core.allocator = createAllocator({ config.instance, ctx.core.physicalDevice, ctx.core.device.device });
 
-    ctx.swapchain = createSwapchain({
-        .physicalDevice = ctx.physicalDevice,
-        .device         = ctx.device.device,
+    ctx.window.swapchain = createSwapchain({
+        .physicalDevice = ctx.core.physicalDevice,
+        .device         = ctx.core.device.device,
         .surface        = config.surface,
         .queueFamilies  = qf,
         .desiredWidth   = config.width,
         .desiredHeight  = config.height,
     });
-    ctx.extent = ctx.swapchain.extent;
+    ctx.window.extent = ctx.window.swapchain.extent;
 
-    ctx.swapchainImageViews = createSwapchainImageViews(ctx.device.device, ctx.swapchain);
+    ctx.window.swapchainImageViews = createSwapchainImageViews(ctx.core.device.device, ctx.window.swapchain);
 
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;
+    ctx.window.hasDepth = config.depth;
     if (config.depth) {
-        depthFormat    = findDepthFormat(ctx.physicalDevice);
-        ctx.depthImage = createDepthImage(ctx.allocator, ctx.device.device, ctx.extent, depthFormat);
+        depthFormat       = findDepthFormat(ctx.core.physicalDevice);
+        ctx.window.depthImage = createDepthImage(ctx.core.allocator, ctx.core.device.device, ctx.window.extent, depthFormat);
     }
 
-    ctx.renderPass = createRenderPass({
-        .device      = ctx.device.device,
-        .format      = ctx.swapchain.format,
+    ctx.window.renderPass = createRenderPass({
+        .device      = ctx.core.device.device,
+        .format      = ctx.window.swapchain.format,
         .depthFormat = depthFormat,
     });
 
-    for (auto& view : ctx.swapchainImageViews) {
-        ctx.framebuffers.push_back(createFramebuffer({
-            .device         = ctx.device.device,
-            .renderPass     = ctx.renderPass,
+    for (auto& view : ctx.window.swapchainImageViews) {
+        ctx.window.framebuffers.push_back(createFramebuffer({
+            .device         = ctx.core.device.device,
+            .renderPass     = ctx.window.renderPass,
             .imageView      = view,
-            .depthImageView = config.depth ? ctx.depthImage.imageView : VK_NULL_HANDLE,
-            .extent         = ctx.extent,
+            .depthImageView = config.depth ? ctx.window.depthImage.imageView : VK_NULL_HANDLE,
+            .extent         = ctx.window.extent,
         }));
     }
 
-    ctx.commandPool      = createCommandPool({ ctx.device.device, qf.graphics });
-    ctx.maxFramesInFlight = config.maxFramesInFlight;
-    ctx.commandBuffers    = allocateCommandBuffers({ ctx.device.device, ctx.commandPool, ctx.maxFramesInFlight });
-    for (uint32_t i = 0; i < ctx.maxFramesInFlight; i++)
-        ctx.syncs.push_back(createSyncObjects({ ctx.device.device }));
+    ctx.frame.commandPool      = createCommandPool({ ctx.core.device.device, qf.graphics });
+    ctx.frame.maxFramesInFlight = config.maxFramesInFlight;
+    ctx.frame.commandBuffers    = allocateCommandBuffers({ ctx.core.device.device, ctx.frame.commandPool, ctx.frame.maxFramesInFlight });
+    for (uint32_t i = 0; i < ctx.frame.maxFramesInFlight; i++)
+        ctx.frame.syncs.push_back(createSyncObjects({ ctx.core.device.device }));
 
     return ctx;
 }
@@ -1198,21 +1459,68 @@ inline void destroySyncObjects(VkDevice device, SyncObjects& sync) {
 }
 
 inline void destroyContext(VulkanContext& ctx) {
-    for (auto& s : ctx.syncs) destroySyncObjects(ctx.device.device, s);
-    ctx.syncs.clear();
-    vkDestroyCommandPool(ctx.device.device, ctx.commandPool, nullptr);
-    for (auto fb : ctx.framebuffers) vkDestroyFramebuffer(ctx.device.device, fb, nullptr);
-    vkDestroyRenderPass(ctx.device.device, ctx.renderPass, nullptr);
-    for (auto iv : ctx.swapchainImageViews) vkDestroyImageView(ctx.device.device, iv, nullptr);
-    if (ctx.depthImage.imageView) destroyDepthImage(ctx.allocator, ctx.device.device, ctx.depthImage);
-    vkDestroySwapchainKHR(ctx.device.device, ctx.swapchain.handle, nullptr);
-    vmaDestroyAllocator(ctx.allocator);
-    vkDestroyDevice(ctx.device.device, nullptr);
-    ctx.device.device = VK_NULL_HANDLE;
+    for (auto& s : ctx.frame.syncs) destroySyncObjects(ctx.core.device.device, s);
+    ctx.frame.syncs.clear();
+    vkDestroyCommandPool(ctx.core.device.device, ctx.frame.commandPool, nullptr);
+    for (auto fb : ctx.window.framebuffers) vkDestroyFramebuffer(ctx.core.device.device, fb, nullptr);
+    vkDestroyRenderPass(ctx.core.device.device, ctx.window.renderPass, nullptr);
+    for (auto iv : ctx.window.swapchainImageViews) vkDestroyImageView(ctx.core.device.device, iv, nullptr);
+    if (ctx.window.depthImage.imageView) destroyDepthImage(ctx.core.allocator, ctx.core.device.device, ctx.window.depthImage);
+    vkDestroySwapchainKHR(ctx.core.device.device, ctx.window.swapchain.handle, nullptr);
+    vmaDestroyAllocator(ctx.core.allocator);
+    vkDestroyDevice(ctx.core.device.device, nullptr);
+    ctx.core.device.device = VK_NULL_HANDLE;
 }
 
 
+inline void onResize(VulkanContext& ctx, uint32_t newWidth, uint32_t newHeight) {
+    if (newWidth == 0 || newHeight == 0) return;
 
+    vkDeviceWaitIdle(ctx.core.device.device);
 
+    for (auto fb : ctx.window.framebuffers) vkDestroyFramebuffer(ctx.core.device.device, fb, nullptr);
+    ctx.window.framebuffers.clear();
+    vkDestroyRenderPass(ctx.core.device.device, ctx.window.renderPass, nullptr);
+    for (auto iv : ctx.window.swapchainImageViews) vkDestroyImageView(ctx.core.device.device, iv, nullptr);
+    ctx.window.swapchainImageViews.clear();
+    if (ctx.window.hasDepth)
+        destroyDepthImage(ctx.core.allocator, ctx.core.device.device, ctx.window.depthImage);
+    vkDestroySwapchainKHR(ctx.core.device.device, ctx.window.swapchain.handle, nullptr);
+
+    auto qf = findQueueFamilies(ctx.core.physicalDevice, ctx.core.surface);
+    ctx.window.swapchain = createSwapchain({
+        .physicalDevice = ctx.core.physicalDevice,
+        .device         = ctx.core.device.device,
+        .surface        = ctx.core.surface,
+        .queueFamilies  = qf,
+        .desiredWidth   = newWidth,
+        .desiredHeight  = newHeight,
+    });
+    ctx.window.extent = ctx.window.swapchain.extent;
+
+    ctx.window.swapchainImageViews = createSwapchainImageViews(ctx.core.device.device, ctx.window.swapchain);
+
+    VkFormat depthFormat = VK_FORMAT_UNDEFINED;
+    if (ctx.window.hasDepth) {
+        depthFormat          = findDepthFormat(ctx.core.physicalDevice);
+        ctx.window.depthImage = createDepthImage(ctx.core.allocator, ctx.core.device.device, ctx.window.extent, depthFormat);
+    }
+
+    ctx.window.renderPass = createRenderPass({
+        .device      = ctx.core.device.device,
+        .format      = ctx.window.swapchain.format,
+        .depthFormat = depthFormat,
+    });
+
+    for (auto& view : ctx.window.swapchainImageViews) {
+        ctx.window.framebuffers.push_back(createFramebuffer({
+            .device         = ctx.core.device.device,
+            .renderPass     = ctx.window.renderPass,
+            .imageView      = view,
+            .depthImageView = ctx.window.hasDepth ? ctx.window.depthImage.imageView : VK_NULL_HANDLE,
+            .extent         = ctx.window.extent,
+        }));
+    }
+}
 
 } // namespace vev
